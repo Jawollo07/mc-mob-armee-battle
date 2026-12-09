@@ -1,7 +1,7 @@
 plugins {
     java
-    
-    id("com.github.johnrengelman.shadow") version "8.1.1"
+    id("xyz.jpenilla.run-paper") version "3.1.0"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = "de.jawollo07.mab"
@@ -13,9 +13,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.4-R0.1-SNAPSHOT")
-    
-    
+    compileOnly("io.papermc.paper:paper-api:26.4.build.57-alpha")
+    implementation("com.zaxxer:HikariCP:7.1.0")
 }
 
 tasks.withType<JavaCompile> {
@@ -30,5 +29,13 @@ tasks.processResources {
     filteringCharset = "UTF-8"
     filesMatching("plugin.yml") {
         expand(props)
+    }
+}
+
+tasks {
+    runServer {
+        minecraftVersion("26.4")
+        jvmArgs("-Xms4G", "-Xmx4G")
+        systemProperty("com.mojang.eula.agree", "true")
     }
 }

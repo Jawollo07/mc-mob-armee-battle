@@ -1,26 +1,45 @@
 package de.jawollo07.mab;
 
+import de.jawollo07.mab.mob.MobListener;
+import de.jawollo07.mab.mob.MobManager;
+import de.jawollo07.mab.storage.DatabaseManager;
 import org.bukkit.plugin.java.JavaPlugin;
-import de.jawollo07.mab.managers.PluginManager;
-import de.jawollo07.mab.listeners.PlayerListener;
 
-public class MobArmeeBattle extends JavaPlugin {
-    
+public final class MobArmeeBattle extends JavaPlugin {
+    private DatabaseManager databaseManager;
+    private MobManager mobManager;
+
     @Override
     public void onEnable() {
-        
-        // Initialize managers
-        PluginManager.getInstance().initialize();
-        
-        // Register listeners
-        getServer().getPluginManager().registerEvents(new PlayerListener(), this);
-        
-        getLogger().info(getDescription().getName() + " has been enabled!");
+        saveDefaultConfig();
+
+        try {
+            databaseManager = new DatabaseManager(this);
+            databaseManager.connect();
+
+            mobManager = new MobManager();
+            mobManager.setup();
+
+            getServer().getPluginManager().registerEvents(new MobListener(mobManager), this);
+            getLogger().info("MobArmeeBattle aktiviert.");
+        } catch (Exception e) {
+            getLogger().severe("Initialisierung fehlgeschlagen: " + e.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+        }
     }
 
     @Override
     public void onDisable() {
-        getLogger().info(getDescription().getName() + " has been disabled!");
+        if (databaseManager != null) {
+            databaseManager.close();
+        }
     }
-    
+
+    public static MobArmeeBattle getInstance() {
+        return JavaPlugin.getPlugin(MobArmeeBattle.class);
+    }
+
+    public static DatabaseManager getDatabaseManager() {
+        return getInstance().databaseManager;
+    }
 }
