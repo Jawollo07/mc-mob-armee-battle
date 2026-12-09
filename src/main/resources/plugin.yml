@@ -1,0 +1,6 @@
+main: de.jawollo07.mab.MobArmeeBattle
+version: 1.0.0-SNAPSHOT
+name: MobArmeeBattle
+author: Jawollo07
+description: A Minecraft Plugin to play Mob Armee Battles.
+api-version: 1.21
