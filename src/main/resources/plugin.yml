@@ -1,11 +1,9 @@
 main: de.jawollo07.mab.MobArmeeBattle
-version: 1.0.0-SNAPSHOT
+version: ${version}
 name: MobArmeeBattle
 author: Jawollo07
-description: A Minecraft Plugin to play Mob Armee Battles.
-api-version: 1.21
+description: A Minecraft plugin to play Mob Army Battles.
+api-version: '1.21'
 libraries:
   - com.zaxxer:HikariCP:7.1.0
-  - org.xerial:sqlite-jdbc:3.54.1.0
-  - org.mariadb.jdbc:mariadb-java-client:4.0.0
-  - com.mysql:mysql-connector-j:26.10.0
+  - com.mysql:mysql-connector-j:9.6.0
