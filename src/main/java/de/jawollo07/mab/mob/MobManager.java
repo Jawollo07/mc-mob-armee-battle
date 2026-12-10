@@ -1,6 +1,5 @@
 package de.jawollo07.mab.mob;
 
-import de.jawollo07.mab.MobArmeeBattle;
 import de.jawollo07.mab.storage.DatabaseManager;
 
 import java.util.List;
@@ -8,11 +7,9 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public final class MobManager {
-    private final MobArmeeBattle plugin;
     private final MobDataManager mobDataManager;
 
     public MobManager(MobArmeeBattle plugin, DatabaseManager databaseManager) {
-        this.plugin = plugin;
         this.mobDataManager = new MobDataManager(plugin, databaseManager);
     }
 
@@ -26,12 +23,7 @@ public final class MobManager {
             return;
         }
 
-        mobDataManager.saveMobDataAsync(playerId, minecraftId)
-                .exceptionally(exception -> {
-                    plugin.getLogger().severe("Mob-Kill konnte nicht gespeichert werden: "
-                            + exception.getMessage());
-                    return null;
-                });
+        mobDataManager.saveMobDataAsync(playerId, minecraftId);
     }
 
     public CompletableFuture<List<MobEntry>> getMobDataAsync(UUID playerId) {
