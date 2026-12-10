@@ -17,29 +17,36 @@ public final class MobArmeeBattle extends JavaPlugin {
             databaseManager = new DatabaseManager(this);
             databaseManager.connect();
 
-            mobManager = new MobManager();
+            mobManager = new MobManager(this, databaseManager);
             mobManager.setup();
 
             getServer().getPluginManager().registerEvents(new MobListener(mobManager), this);
             getLogger().info("MobArmeeBattle aktiviert.");
-        } catch (Exception e) {
-            getLogger().severe("Initialisierung fehlgeschlagen: " + e.getMessage());
+        } catch (Exception exception) {
+            getLogger().severe("Initialisierung fehlgeschlagen: " + exception.getMessage());
+            getLogger().log(java.util.logging.Level.SEVERE, "Details zur Initialisierung:", exception);
+            if (mobManager != null) {
+                mobManager.close();
+            }
+            if (databaseManager != null) {
+                databaseManager.close();
+            }
             getServer().getPluginManager().disablePlugin(this);
         }
     }
 
     @Override
     public void onDisable() {
+        // Drain queued writes before closing the connection pool.
+        if (mobManager != null) {
+            mobManager.close();
+        }
         if (databaseManager != null) {
             databaseManager.close();
         }
     }
 
-    public static MobArmeeBattle getInstance() {
-        return JavaPlugin.getPlugin(MobArmeeBattle.class);
-    }
-
-    public static DatabaseManager getDatabaseManager() {
-        return getInstance().databaseManager;
+    public DatabaseManager getDatabaseManager() {
+        return databaseManager;
     }
 }
