@@ -1,14 +1,15 @@
 # MySQL / MariaDB connection settings.
 # Prefer environment variables for secrets:
-# MAB_DB_HOST, MAB_DB_PORT, MAB_DB_NAME, MAB_DB_USERNAME,
+# MAB_DB_TYPE, MAB_DB_HOST, MAB_DB_PORT, MAB_DB_NAME,
 # MAB_DB_PASSWORD and MAB_DB_SSL_MODE.
 database:
+  type: mysql # mysql or mariadb
   host: localhost
   port: 3306
   name: mob_army_battle
   username: mab_user
   password: ""
-  sslMode: PREFERRED
+  sslMode: PREFERRED # MySQL: PREFERRED; MariaDB: trust/verify-full
 
   pool:
     maximumPoolSize: 10
