@@ -6,7 +6,9 @@ import de.jawollo07.mab.MobArmeeBattle;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Owns the application's HikariCP pool. The pool is created once during
@@ -25,33 +27,40 @@ public final class DatabaseManager {
             return;
         }
 
-        String type = setting("type", "MAB_DB_TYPE", "mysql").toLowerCase(java.util.Locale.ROOT);
+        String type = setting("type", "mysql").toLowerCase(Locale.ROOT);
         if (!type.equals("mysql") && !type.equals("mariadb")) {
             throw new IllegalStateException("database.type muss 'mysql' oder 'mariadb' sein.");
         }
 
-        String host = setting("host", "MAB_DB_HOST", "localhost");
-        int port = integerSetting("port", "MAB_DB_PORT", 3306);
-        String name = setting("name", "MAB_DB_NAME", "mob_army_battle");
-        String username = setting("username", "MAB_DB_USERNAME", "mab_user");
-        String password = setting("password", "MAB_DB_PASSWORD", "");
-        String sslMode = setting("sslMode", "MAB_DB_SSL_MODE", type.equals("mysql") ? "PREFERRED" : "trust");
+        String host = setting("host", "localhost");
+        int port = plugin.getConfig().getInt("database.port", 3306);
+        String name = setting("name", "mob_army_battle");
+        String username = setting("username", "mab_user");
+        String password = setting("password", "");
+        String sslMode = setting("sslMode", type.equals("mysql") ? "PREFERRED" : "trust");
+
         if (host.isBlank() || port < 1 || port > 65535) {
-            throw new IllegalStateException("Ungültiger Datenbank-Host oder Port.");
+            throw new IllegalStateException("Ungültiger Datenbank-Host oder Port in config.yml.");
         }
         if (type.equals("mysql")
-                && !java.util.Set.of("DISABLED", "PREFERRED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY").contains(sslMode.toUpperCase(java.util.Locale.ROOT))) {
+                && !Set.of("DISABLED", "PREFERRED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
+                .contains(sslMode.toUpperCase(Locale.ROOT))) {
             throw new IllegalStateException("Ungültiger MySQL-SSL-Modus: " + sslMode);
+        }
+        if (type.equals("mariadb")
+                && !Set.of("DISABLED", "TRUST", "VERIFY_CA", "VERIFY_FULL")
+                .contains(sslMode.toUpperCase(Locale.ROOT))) {
+            throw new IllegalStateException("Ungültiger MariaDB-SSL-Modus: " + sslMode);
         }
 
         if (!name.matches("[A-Za-z0-9_]+")) {
             throw new IllegalStateException("Ungültiger Datenbankname. Erlaubt sind nur Buchstaben, Zahlen und Unterstriche.");
         }
         if (username.isBlank()) {
-            throw new IllegalStateException("Datenbank-Benutzername fehlt (database.username oder MAB_DB_USERNAME).");
+            throw new IllegalStateException("Datenbank-Benutzername fehlt (database.username in config.yml).");
         }
         if (password.isBlank()) {
-            throw new IllegalStateException("Datenbank-Passwort fehlt. Bitte database.password oder MAB_DB_PASSWORD setzen.");
+            throw new IllegalStateException("Datenbank-Passwort fehlt (database.password in config.yml).");
         }
 
         HikariConfig config = new HikariConfig();
@@ -80,24 +89,8 @@ public final class DatabaseManager {
         }
     }
 
-    private String setting(String key, String environmentVariable, String fallback) {
-        String environmentValue = System.getenv(environmentVariable);
-        if (environmentValue != null && !environmentValue.isBlank()) {
-            return environmentValue.trim();
-        }
-        return plugin.getConfig().getString("database." + key, fallback);
-    }
-
-    private int integerSetting(String key, String environmentVariable, int fallback) {
-        String environmentValue = System.getenv(environmentVariable);
-        if (environmentValue != null && !environmentValue.isBlank()) {
-            try {
-                return Integer.parseInt(environmentValue.trim());
-            } catch (NumberFormatException exception) {
-                throw new IllegalStateException("Ungültiger Wert für " + environmentVariable, exception);
-            }
-        }
-        return plugin.getConfig().getInt("database." + key, fallback);
+    private String setting(String key, String fallback) {
+        return plugin.getConfig().getString("database." + key, fallback).trim();
     }
 
     public Connection getConnection() throws SQLException {
