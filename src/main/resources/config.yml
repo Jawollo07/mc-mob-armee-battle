@@ -1,15 +1,20 @@
-# MySQL / MariaDB connection settings.
-# Prefer environment variables for secrets:
-# MAB_DB_TYPE, MAB_DB_HOST, MAB_DB_PORT, MAB_DB_NAME,
-# MAB_DB_PASSWORD and MAB_DB_SSL_MODE.
+# Sämtliche Datenbankeinstellungen werden ausschließlich hier verwaltet.
+# Trage für den Plugin-Benutzer ein eigenes, sicheres Passwort ein.
+#
+# SSL:
+#   MySQL:   DISABLED, PREFERRED, REQUIRED, VERIFY_CA, VERIFY_IDENTITY
+#   MariaDB: DISABLED, trust, verify-ca, verify-full
+# Für produktive Verbindungen mit TLS-Zertifikatsprüfung VERIFY_IDENTITY
+# (MySQL) bzw. verify-full (MariaDB) verwenden.
+
 database:
-  type: mysql # mysql or mariadb
+  type: mysql # mysql oder mariadb
   host: localhost
   port: 3306
   name: mob_army_battle
   username: mab_user
-  password: ""
-  sslMode: PREFERRED # MySQL: PREFERRED; MariaDB: trust/verify-full
+  password: "CHANGE_ME"
+  sslMode: PREFERRED
 
   pool:
     maximumPoolSize: 10
