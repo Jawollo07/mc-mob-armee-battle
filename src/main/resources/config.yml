@@ -13,7 +13,7 @@ database:
   port: 3306
   name: mob_army_battle
   username: mab_user
-  password: "CHANGE_ME"
+  password: ""
   sslMode: PREFERRED
 
   pool:
