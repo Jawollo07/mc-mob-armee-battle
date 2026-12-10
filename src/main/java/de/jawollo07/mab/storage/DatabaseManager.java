@@ -25,12 +25,24 @@ public final class DatabaseManager {
             return;
         }
 
+        String type = setting("type", "MAB_DB_TYPE", "mysql").toLowerCase(java.util.Locale.ROOT);
+        if (!type.equals("mysql") && !type.equals("mariadb")) {
+            throw new IllegalStateException("database.type muss 'mysql' oder 'mariadb' sein.");
+        }
+
         String host = setting("host", "MAB_DB_HOST", "localhost");
         int port = integerSetting("port", "MAB_DB_PORT", 3306);
         String name = setting("name", "MAB_DB_NAME", "mob_army_battle");
         String username = setting("username", "MAB_DB_USERNAME", "mab_user");
         String password = setting("password", "MAB_DB_PASSWORD", "");
-        String sslMode = setting("sslMode", "MAB_DB_SSL_MODE", "PREFERRED");
+        String sslMode = setting("sslMode", "MAB_DB_SSL_MODE", type.equals("mysql") ? "PREFERRED" : "trust");
+        if (host.isBlank() || port < 1 || port > 65535) {
+            throw new IllegalStateException("Ungültiger Datenbank-Host oder Port.");
+        }
+        if (type.equals("mysql")
+                && !java.util.Set.of("DISABLED", "PREFERRED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY").contains(sslMode.toUpperCase(java.util.Locale.ROOT))) {
+            throw new IllegalStateException("Ungültiger MySQL-SSL-Modus: " + sslMode);
+        }
 
         if (!name.matches("[A-Za-z0-9_]+")) {
             throw new IllegalStateException("Ungültiger Datenbankname. Erlaubt sind nur Buchstaben, Zahlen und Unterstriche.");
@@ -43,7 +55,8 @@ public final class DatabaseManager {
         }
 
         HikariConfig config = new HikariConfig();
-        config.setJdbcUrl("jdbc:mysql://" + host + ":" + port + "/" + name
+        String jdbcScheme = type.equals("mariadb") ? "jdbc:mariadb://" : "jdbc:mysql://";
+        config.setJdbcUrl(jdbcScheme + host + ":" + port + "/" + name
                 + "?sslMode=" + sslMode + "&serverTimezone=UTC");
         config.setUsername(username);
         config.setPassword(password);
