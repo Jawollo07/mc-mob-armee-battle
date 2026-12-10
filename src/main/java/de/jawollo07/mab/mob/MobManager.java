@@ -30,14 +30,6 @@ public final class MobManager {
         return mobDataManager.loadMobDataAsync(playerId);
     }
 
-    /**
-     * @deprecated Use getMobDataAsync to avoid blocking the server thread.
-     */
-    @Deprecated
-    public List<MobEntry> getMobData(UUID playerId) {
-        return mobDataManager.loadMobData(playerId);
-    }
-
     public CompletableFuture<Void> deleteMobDataAsync(UUID playerId, String minecraftId) {
         return mobDataManager.deleteMobDataAsync(playerId, minecraftId);
     }
