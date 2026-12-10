@@ -13,8 +13,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -33,11 +34,16 @@ public final class MobDataManager implements AutoCloseable {
     public MobDataManager(MobArmeeBattle plugin, DatabaseManager databaseManager) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.databaseManager = Objects.requireNonNull(databaseManager, "databaseManager");
-        this.databaseExecutor = Executors.newSingleThreadExecutor(task -> {
-            Thread thread = new Thread(task, "MobArmeeBattle-Database-Worker");
-            thread.setDaemon(true);
-            return thread;
-        });
+        this.databaseExecutor = new ThreadPoolExecutor(
+                1, 1, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(10_000),
+                task -> {
+                    Thread thread = new Thread(task, "MobArmeeBattle-Database-Worker");
+                    thread.setDaemon(true);
+                    return thread;
+                },
+                new ThreadPoolExecutor.AbortPolicy()
+        );
     }
 
     /**
@@ -55,6 +61,10 @@ public final class MobDataManager implements AutoCloseable {
                         """);
 
                 int version = readSchemaVersion(connection);
+                if (version > CURRENT_SCHEMA_VERSION) {
+                    throw new SQLException("Datenbankschema-Version " + version
+                            + " ist neuer als diese Plugin-Version (" + CURRENT_SCHEMA_VERSION + ").");
+                }
                 if (version < 1) {
                     execute(connection, """
                             CREATE TABLE IF NOT EXISTS player_mobs (
@@ -168,18 +178,6 @@ public final class MobDataManager implements AutoCloseable {
         return submit(() -> loadMobDataNow(playerId));
     }
 
-    /**
-     * Synchronous compatibility method. Do not call this from the server thread.
-     */
-    @Deprecated
-    public List<MobEntry> loadMobData(UUID playerId) {
-        try {
-            return loadMobDataNow(playerId);
-        } catch (SQLException exception) {
-            throw new IllegalStateException("Mob-Daten konnten nicht geladen werden.", exception);
-        }
-    }
-
     private List<MobEntry> loadMobDataNow(UUID playerId) throws SQLException {
         List<MobEntry> mobs = new ArrayList<>();
         String sql = """
@@ -254,6 +252,8 @@ public final class MobDataManager implements AutoCloseable {
                 }
             });
         } catch (RuntimeException exception) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                    "Datenbankwarteschlange konnte keine Operation annehmen.", exception);
             future.completeExceptionally(exception);
         }
         return future;
