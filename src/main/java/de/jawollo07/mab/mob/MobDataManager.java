@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  * the Minecraft server thread. Reads can be requested asynchronously as well.
  */
 public final class MobDataManager implements AutoCloseable {
-    private static final int CURRENT_SCHEMA_VERSION = 2;
+    private static final int CURRENT_SCHEMA_VERSION = 3;
 
     private final MobArmeeBattle plugin;
     private final DatabaseManager databaseManager;
@@ -73,6 +73,12 @@ public final class MobDataManager implements AutoCloseable {
                 if (version < 2) {
                     ensurePlayerNumericIndex(connection);
                     recordSchemaVersion(connection, 2);
+                    version = 2;
+                }
+
+                if (version < 3) {
+                    execute(connection, "ALTER TABLE player_mobs MODIFY amount BIGINT NOT NULL DEFAULT 0");
+                    recordSchemaVersion(connection, 3);
                 }
 
                 connection.commit();
@@ -192,7 +198,7 @@ public final class MobDataManager implements AutoCloseable {
                             results.getInt("numeric_id"),
                             results.getString("minecraft_id"),
                             results.getString("name"),
-                            Math.toIntExact(Math.min(results.getLong("amount"), Integer.MAX_VALUE))
+                            results.getLong("amount")
                     ));
                 }
             }
