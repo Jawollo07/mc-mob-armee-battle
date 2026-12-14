@@ -1,6 +1,8 @@
 package de.jawollo07.mab.mob;
 
+import de.jawollo07.mab.MobArmeeBattle;
 import de.jawollo07.mab.storage.DatabaseManager;
+import de.jawollo07.mab.utils.Broadcaster;
 
 import java.util.List;
 import java.util.UUID;
@@ -8,9 +10,11 @@ import java.util.concurrent.CompletableFuture;
 
 public final class MobManager {
     private final MobDataManager mobDataManager;
+    private final MobArmeeBattle plugin;
 
     public MobManager(MobArmeeBattle plugin, DatabaseManager databaseManager) {
         this.mobDataManager = new MobDataManager(plugin, databaseManager);
+        this.plugin = plugin;
     }
 
     public void setup() {
@@ -22,7 +26,9 @@ public final class MobManager {
         if (!MobTypes.contains(minecraftId)) {
             return;
         }
-
+        String mobName = MobTypes.displayName(minecraftId);
+        plugin.getLogger().info("Ein Mob wurde getötet: " + mobName);
+        Broadcaster.broadcast("mob-killed", "%mob_name%", mobName);
         mobDataManager.saveMobDataAsync(playerId, minecraftId);
     }
 

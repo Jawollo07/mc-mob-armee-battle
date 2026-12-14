@@ -3,11 +3,14 @@ package de.jawollo07.mab;
 import de.jawollo07.mab.mob.MobListener;
 import de.jawollo07.mab.mob.MobManager;
 import de.jawollo07.mab.storage.DatabaseManager;
+import de.jawollo07.mab.teams.TeamManager;
+import de.jawollo07.mab.utils.Broadcaster;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MobArmeeBattle extends JavaPlugin {
     private DatabaseManager databaseManager;
     private MobManager mobManager;
+    private TeamManager teamManager;
 
     @Override
     public void onEnable() {
@@ -19,7 +22,11 @@ public final class MobArmeeBattle extends JavaPlugin {
 
             mobManager = new MobManager(this, databaseManager);
             mobManager.setup();
+            Broadcaster.init(this);
 
+            teamManager = new TeamManager(this);
+            teamManager.setup();
+            
             getServer().getPluginManager().registerEvents(new MobListener(mobManager), this);
             getLogger().info("MobArmeeBattle aktiviert.");
         } catch (Exception exception) {
@@ -48,5 +55,9 @@ public final class MobArmeeBattle extends JavaPlugin {
 
     public DatabaseManager getDatabaseManager() {
         return databaseManager;
+    }
+    
+    public TeamManager getTeamManager() {
+        return teamManager;
     }
 }

@@ -9,8 +9,9 @@ import java.util.Map;
  */
 public final class MobTypes {
     private static final Map<String, MobDefinition> MOB_TYPES = Map.of(
-            "minecraft:bat", new MobDefinition(1, "Bat"),
-            "minecraft:bee", new MobDefinition(2, "Bee")
+            "minecraft:bat", new MobDefinition(1, "Fledermaus"),
+            "minecraft:bee", new MobDefinition(2, "Biene"),
+            "minecraft:creeper", new MobDefinition(3, "Creeper")
     );
 
     private MobTypes() {
