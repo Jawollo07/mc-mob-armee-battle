@@ -26,12 +26,15 @@ public final class MobArmeeBattle extends JavaPlugin {
 
             teamManager = new TeamManager(this);
             teamManager.setup();
-            
+
             getServer().getPluginManager().registerEvents(new MobListener(mobManager), this);
             getLogger().info("MobArmeeBattle aktiviert.");
         } catch (Exception exception) {
             getLogger().severe("Initialisierung fehlgeschlagen: " + exception.getMessage());
             getLogger().log(java.util.logging.Level.SEVERE, "Details zur Initialisierung:", exception);
+            if (teamManager != null) {
+                teamManager.close();
+            }
             if (mobManager != null) {
                 mobManager.close();
             }
@@ -44,7 +47,10 @@ public final class MobArmeeBattle extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // Drain queued writes before closing the connection pool.
+        // Stop application workers before closing the shared connection pool.
+        if (teamManager != null) {
+            teamManager.close();
+        }
         if (mobManager != null) {
             mobManager.close();
         }
@@ -56,7 +62,7 @@ public final class MobArmeeBattle extends JavaPlugin {
     public DatabaseManager getDatabaseManager() {
         return databaseManager;
     }
-    
+
     public TeamManager getTeamManager() {
         return teamManager;
     }
