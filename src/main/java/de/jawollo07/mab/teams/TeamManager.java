@@ -11,22 +11,42 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Owns the in-memory team cache and keeps it synchronized with the database.
- * Public operations are synchronous; do not call them from the Minecraft main thread.
+ * Use the asynchronous methods from Bukkit's main thread.
  */
-public final class TeamManager {
+public final class TeamManager implements AutoCloseable {
     private final MobArmeeBattle plugin;
     private final TeamDataManager teamDataManager;
     private final Map<String, Team> teamsByName = new LinkedHashMap<>();
     private final Map<UUID, Team> teamsByPlayer = new HashMap<>();
+    private final Set<CompletableFuture<?>> pendingOperations = ConcurrentHashMap.newKeySet();
+    private final ThreadPoolExecutor databaseExecutor;
 
     public TeamManager(MobArmeeBattle plugin) {
         this.plugin = plugin;
         DatabaseManager databaseManager = plugin.getDatabaseManager();
         this.teamDataManager = new TeamDataManager(plugin, databaseManager);
+        this.databaseExecutor = new ThreadPoolExecutor(
+                1, 1, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(1_000),
+                task -> {
+                    Thread thread = new Thread(task, "MobArmeeBattle-Team-Database");
+                    thread.setDaemon(true);
+                    return thread;
+                },
+                new ThreadPoolExecutor.AbortPolicy()
+        );
     }
 
     public synchronized void setup() throws SQLException {
@@ -111,6 +131,31 @@ public final class TeamManager {
         teamsByPlayer.remove(playerId, team);
     }
 
+    public CompletableFuture<Team> createTeamAsync(String name, String color) {
+        return submit(() -> createTeam(name, color));
+    }
+
+    public CompletableFuture<Void> deleteTeamAsync(String name) {
+        return submit(() -> {
+            deleteTeam(name);
+            return null;
+        });
+    }
+
+    public CompletableFuture<Void> addPlayerToTeamAsync(UUID playerId, String teamName) {
+        return submit(() -> {
+            addPlayerToTeam(playerId, teamName);
+            return null;
+        });
+    }
+
+    public CompletableFuture<Void> removePlayerFromTeamAsync(UUID playerId, String teamName) {
+        return submit(() -> {
+            removePlayerFromTeam(playerId, teamName);
+            return null;
+        });
+    }
+
     public synchronized Optional<Team> getTeamByName(String name) {
         if (name == null || name.isBlank()) {
             return Optional.empty();
@@ -126,6 +171,28 @@ public final class TeamManager {
         return List.copyOf(new ArrayList<>(teamsByName.values()));
     }
 
+    private <T> CompletableFuture<T> submit(SqlSupplier<T> operation) {
+        CompletableFuture<T> future = new CompletableFuture<>();
+        pendingOperations.add(future);
+
+        try {
+            databaseExecutor.execute(() -> {
+                try {
+                    future.complete(operation.get());
+                } catch (Exception exception) {
+                    future.completeExceptionally(exception);
+                } finally {
+                    pendingOperations.remove(future);
+                }
+            });
+        } catch (RejectedExecutionException exception) {
+            pendingOperations.remove(future);
+            future.completeExceptionally(exception);
+        }
+
+        return future;
+    }
+
     private Team requireTeam(String name) {
         return getTeamByName(name).orElseThrow(
                 () -> new IllegalArgumentException("Team '" + name + "' existiert nicht.")
@@ -137,5 +204,32 @@ public final class TeamManager {
             throw new IllegalArgumentException("Teamname darf nicht leer sein.");
         }
         return name.trim().toLowerCase(Locale.ROOT);
+    }
+
+    @Override
+    public void close() {
+        databaseExecutor.shutdown();
+        try {
+            if (!databaseExecutor.awaitTermination(15, TimeUnit.SECONDS)) {
+                plugin.getLogger().warning("Team-Datenbankwarteschlange wird beim Shutdown abgebrochen.");
+                databaseExecutor.shutdownNow();
+                CancellationException cancellation =
+                        new CancellationException("Plugin wird beendet; Teamoperation wurde abgebrochen.");
+                pendingOperations.forEach(future -> future.completeExceptionally(cancellation));
+                if (!databaseExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                    plugin.getLogger().severe("Team-Datenbankworker konnte nicht sauber beendet werden.");
+                }
+            }
+        } catch (InterruptedException exception) {
+            databaseExecutor.shutdownNow();
+            pendingOperations.forEach(future -> future.completeExceptionally(
+                    new CancellationException("Plugin-Shutdown wurde unterbrochen.")));
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlSupplier<T> {
+        T get() throws Exception;
     }
 }
