@@ -1,10 +1,10 @@
-
 name: MobArmeeBattle CI
 
 on:
   push:
     branches:
       - master
+      - "fix/**"
   pull_request:
     branches:
       - master
@@ -14,13 +14,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: mab-ci-${{ github.ref }}
+  group: mab-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build & Test
+    name: Build and test (Java 25)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -30,31 +31,30 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
-          cache: gradle
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Grant execute permission
-        run: chmod +x gradlew
+          java-version: "25"
 
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v4
 
-      - name: Build and run tests
-        run: ./gradlew clean build --no-daemon
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Get plugin version
-        id: version
-        run: |
-          VERSION=$(./gradlew properties --no-daemon -q | awk '/^version:/ {print $2; exit}')
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Build and run tests
+        run: ./gradlew --no-daemon clean build
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: build/reports/tests/test/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload plugin JAR
         uses: actions/upload-artifact@v4
         with:
-          name: MobArmeeBattle-${{ steps.version.outputs.version }}
+          name: MobArmeeBattle-${{ github.sha }}
           path: build/libs/*-all.jar
           if-no-files-found: error
           retention-days: 30

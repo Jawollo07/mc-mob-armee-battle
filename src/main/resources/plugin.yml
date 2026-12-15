@@ -5,6 +5,5 @@ author: Jawollo07
 description: A Minecraft plugin to play Mob Army Battles.
 api-version: '1.21'
 libraries:
-  - com.zaxxer:HikariCP:7.1.0
   - com.mysql:mysql-connector-j:9.6.0
   - org.mariadb.jdbc:mariadb-java-client:4.0.0
