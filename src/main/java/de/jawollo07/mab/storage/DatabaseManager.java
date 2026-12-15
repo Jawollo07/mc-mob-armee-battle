@@ -11,12 +11,11 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Owns the application's HikariCP pool. The pool is created once during
- * plugin startup and closed only after queued data operations have drained.
+ * Owns the application's HikariCP pool.
  */
 public final class DatabaseManager {
     private final MobArmeeBattle plugin;
-    private HikariDataSource dataSource;
+    private volatile HikariDataSource dataSource;
 
     public DatabaseManager(MobArmeeBattle plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -38,23 +37,15 @@ public final class DatabaseManager {
         String username = setting("username", "mab_user");
         String password = setting("password", "");
         String sslMode = setting("sslMode", type.equals("mysql") ? "PREFERRED" : "trust");
+        String jdbcSslMode = normalizeSslMode(type, sslMode);
 
-        if (host.isBlank() || port < 1 || port > 65535) {
+        if (host.isBlank() || host.contains("/") || host.contains("?") || host.contains("#")
+                || host.chars().anyMatch(Character::isWhitespace) || port < 1 || port > 65535) {
             throw new IllegalStateException("Ungültiger Datenbank-Host oder Port in config.yml.");
         }
-        if (type.equals("mysql")
-                && !Set.of("DISABLED", "PREFERRED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
-                .contains(sslMode.toUpperCase(Locale.ROOT))) {
-            throw new IllegalStateException("Ungültiger MySQL-SSL-Modus: " + sslMode);
-        }
-        if (type.equals("mariadb")
-                && !Set.of("DISABLED", "TRUST", "VERIFY_CA", "VERIFY_FULL")
-                .contains(sslMode.toUpperCase(Locale.ROOT))) {
-            throw new IllegalStateException("Ungültiger MariaDB-SSL-Modus: " + sslMode);
-        }
-
         if (!name.matches("[A-Za-z0-9_]+")) {
-            throw new IllegalStateException("Ungültiger Datenbankname. Erlaubt sind nur Buchstaben, Zahlen und Unterstriche.");
+            throw new IllegalStateException(
+                    "Ungültiger Datenbankname. Erlaubt sind nur Buchstaben, Zahlen und Unterstriche.");
         }
         if (username.isBlank()) {
             throw new IllegalStateException("Datenbank-Benutzername fehlt (database.username in config.yml).");
@@ -63,34 +54,70 @@ public final class DatabaseManager {
             throw new IllegalStateException("Datenbank-Passwort fehlt (database.password in config.yml).");
         }
 
+        int maximumPoolSize = plugin.getConfig().getInt("database.pool.maximumPoolSize", 10);
+        int minimumIdle = plugin.getConfig().getInt("database.pool.minimumIdle", 2);
+        long connectionTimeout = plugin.getConfig().getLong("database.pool.connectionTimeout", 5000L);
+        long validationTimeout = plugin.getConfig().getLong("database.pool.validationTimeout", 3000L);
+        long idleTimeout = plugin.getConfig().getLong("database.pool.idleTimeout", 600000L);
+        long maxLifetime = plugin.getConfig().getLong("database.pool.maxLifetime", 1800000L);
+
+        if (maximumPoolSize < 1 || maximumPoolSize > 100
+                || minimumIdle < 0 || minimumIdle > maximumPoolSize
+                || connectionTimeout < 250
+                || validationTimeout < 250 || validationTimeout >= connectionTimeout
+                || idleTimeout < 10_000
+                || maxLifetime < 30_000) {
+            throw new IllegalStateException("Ungültige HikariCP-Pool-Einstellungen in config.yml.");
+        }
+
         HikariConfig config = new HikariConfig();
         String jdbcScheme = type.equals("mariadb") ? "jdbc:mariadb://" : "jdbc:mysql://";
         config.setJdbcUrl(jdbcScheme + host + ":" + port + "/" + name
-                + "?sslMode=" + sslMode + "&serverTimezone=UTC");
+                + "?sslMode=" + jdbcSslMode + "&serverTimezone=UTC");
         config.setUsername(username);
         config.setPassword(password);
         config.setPoolName("MobArmeeBattle-Database");
-        config.setMaximumPoolSize(plugin.getConfig().getInt("database.pool.maximumPoolSize", 10));
-        config.setMinimumIdle(plugin.getConfig().getInt("database.pool.minimumIdle", 2));
-        config.setConnectionTimeout(plugin.getConfig().getLong("database.pool.connectionTimeout", 5000L));
-        config.setValidationTimeout(plugin.getConfig().getLong("database.pool.validationTimeout", 3000L));
-        config.setIdleTimeout(plugin.getConfig().getLong("database.pool.idleTimeout", 600000L));
-        config.setMaxLifetime(plugin.getConfig().getLong("database.pool.maxLifetime", 1800000L));
-        config.setInitializationFailTimeout(10000L);
+        config.setMaximumPoolSize(maximumPoolSize);
+        config.setMinimumIdle(minimumIdle);
+        config.setConnectionTimeout(connectionTimeout);
+        config.setValidationTimeout(validationTimeout);
+        config.setIdleTimeout(idleTimeout);
+        config.setMaxLifetime(maxLifetime);
+        config.setInitializationFailTimeout(10_000L);
 
         HikariDataSource newDataSource = new HikariDataSource(config);
         try (Connection ignored = newDataSource.getConnection()) {
             dataSource = newDataSource;
             plugin.getLogger().info("Datenbankverbindung hergestellt (Pool: "
-                    + config.getMaximumPoolSize() + " Verbindungen).");
+                    + maximumPoolSize + " Verbindungen).");
         } catch (SQLException exception) {
             newDataSource.close();
             throw new IllegalStateException("Datenbankverbindung fehlgeschlagen.", exception);
         }
     }
 
+    private String normalizeSslMode(String type, String sslMode) {
+        String normalized = sslMode.toUpperCase(Locale.ROOT);
+        if (type.equals("mysql")) {
+            if (!Set.of("DISABLED", "PREFERRED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
+                    .contains(normalized)) {
+                throw new IllegalStateException("Ungültiger MySQL-SSL-Modus: " + sslMode);
+            }
+            return normalized;
+        }
+
+        return switch (normalized) {
+            case "DISABLED" -> "disable";
+            case "TRUST" -> "trust";
+            case "VERIFY_CA" -> "verify-ca";
+            case "VERIFY_FULL" -> "verify-full";
+            default -> throw new IllegalStateException("Ungültiger MariaDB-SSL-Modus: " + sslMode);
+        };
+    }
+
     private String setting(String key, String fallback) {
-        return plugin.getConfig().getString("database." + key, fallback).trim();
+        String value = plugin.getConfig().getString("database." + key);
+        return value == null ? fallback : value.trim();
     }
 
     public Connection getConnection() throws SQLException {

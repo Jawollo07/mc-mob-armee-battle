@@ -245,7 +245,7 @@ public final class TeamDataManager {
             return members;
         }
 
-        for (String token : body.split(",")) {
+        for (String token : body.split(",", -1)) {
             String item = token.trim();
             if (item.length() < 2 || item.charAt(0) != '"' || item.charAt(item.length() - 1) != '"') {
                 throw new SQLException("Ungültiger Eintrag in teams.members: " + item);
