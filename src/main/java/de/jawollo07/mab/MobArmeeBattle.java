@@ -11,6 +11,7 @@ public final class MobArmeeBattle extends JavaPlugin {
     private DatabaseManager databaseManager;
     private MobManager mobManager;
     private TeamManager teamManager;
+    private CommandManager commandManager;
 
     @Override
     public void onEnable() {
@@ -26,6 +27,9 @@ public final class MobArmeeBattle extends JavaPlugin {
 
             teamManager = new TeamManager(this);
             teamManager.setup();
+
+            commandManager = new CommandManager(this);
+            commandManager.createCommands("mobarmeebattle", "mab");
 
             getServer().getPluginManager().registerEvents(new MobListener(mobManager), this);
             getLogger().info("MobArmeeBattle aktiviert.");
